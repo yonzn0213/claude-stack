@@ -83,7 +83,7 @@ curl -fsSL https://herdr.dev/install.sh | sh   # 또는 brew install herdr
 |---|---|
 | 배경 | idle 세션도 세션당 약 270MB 점유(2026-11-30 실측: Claude 세션 16개 4.3GB, RAM 15.7GB 중 여유 1GB). 종료 시 대기 사실 망각 우려 |
 | 수동 | 세션 안 `/nap`(사용자 호출 전용 스킬) 또는 `nap.ps1 -Pick`(idle 세션 다중 선택) |
-| 자동 | `nap-watch.ps1` — 포커스 없이 idle · done 상태가 60분간 불변(`state_change_seq` 기준)이면 휴면. 탭 이름에 📌가 있으면 제외. 작업 스케줄러 `ClaudeNapWatch`(로그온 시, 숨김) |
+| 자동 | `nap-watch.ps1` — 포커스 없이 idle · done 상태가 4시간(240분)간 불변(`state_change_seq` 기준)이면 휴면. 탭 이름에 📌가 있으면 제외. 작업 스케줄러 `ClaudeNapWatch`(로그온 시, 숨김) |
 | 재개 | 이름표 pane에서 `y` 입력(Enter 단독 · 기타 입력은 무시) → 탭 이름 복원 후 원래 실행 옵션으로 `claude --resume`. `q`는 이름표만 제거. 이름표에 직접 재개 명령 병기(Herdr 재시작 대비) |
 | 거부 조건 (fail closed) | 직전 재확인 시 상태가 idle · done 아님, 세션 변경, 대화 기록(`<세션ID>.jsonl`) 없음, 입력창에 초안 존재 또는 판단 불가 |
 | 위치 | `~/.claude/scripts/nap/`(nap-core · nap · nap-watch · wake), `~/.claude/skills/nap/`. 상태 · 로그는 `~/.claude/naps/`(PC별, 동기화 제외) |
