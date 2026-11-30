@@ -130,10 +130,7 @@ curl -fsSL https://herdr.dev/install.sh | sh   # 또는 brew install herdr
 
 ```powershell
 Unregister-ScheduledTask -TaskName ClaudeNapWatch -Confirm:$false
-Remove-Item -Recurse "$HOME\.claude\scripts
-ap", "$HOME\.claude\skills
-ap", "$HOME\.claude
-aps"
+Remove-Item -Recurse "$HOME\.claude\scripts\nap", "$HOME\.claude\skills\nap", "$HOME\.claude\naps"
 ```
 
 ## 결정 이력
