@@ -82,26 +82,59 @@ curl -fsSL https://herdr.dev/install.sh | sh   # 또는 brew install herdr
 | 항목 | 내용 |
 |---|---|
 | 배경 | idle 세션도 세션당 약 270MB 점유(2026-11-30 실측: Claude 세션 16개 4.3GB, RAM 15.7GB 중 여유 1GB). 종료 시 대기 사실 망각 우려 |
-| 방식 | 턴 종료(idle · done) 대기 → 세션 ID · 제목 · 탭 이름 기록 → `/exit` 전송 → 같은 pane에 이름표 스크립트 실행 → 탭 이름 앞에 💤 표시 |
-| 재개 | 이름표 pane에서 Enter → 탭 이름 복원 후 `claude --resume <세션 ID>`. `q`는 이름표만 제거 |
-| 호출 | 세션 안에서 `/nap`(스킬, 사용자 호출 전용) 또는 셸에서 `nap.ps1 -Pick`(idle 세션 다중 선택) |
-| 위치 | `~/.claude/scripts/nap/`(nap.ps1 · wake.ps1), `~/.claude/skills/nap/`. 상태 파일은 `~/.claude/naps/`(PC별, 동기화 제외) |
-| 검증 | 테스트 탭에서 스크립트 직접 호출 · `/nap` 호출 각 1회, 재개 후 동일 세션 ID와 이전 대화 확인(2026-11-30). `-Pick`은 미검증 |
-| 회수량 | 세션당 약 250MB(Claude 프로세스 종료, 이름표 셸만 잔존) |
+| 수동 | 세션 안 `/nap`(사용자 호출 전용 스킬) 또는 `nap.ps1 -Pick`(idle 세션 다중 선택) |
+| 자동 | `nap-watch.ps1` — 포커스 없이 idle · done 상태가 60분간 불변(`state_change_seq` 기준)이면 휴면. 탭 이름에 📌가 있으면 제외. 작업 스케줄러 `ClaudeNapWatch`(로그온 시, 숨김) |
+| 재개 | 이름표 pane에서 `y` 입력(Enter 단독 · 기타 입력은 무시) → 탭 이름 복원 후 원래 실행 옵션으로 `claude --resume`. `q`는 이름표만 제거. 이름표에 직접 재개 명령 병기(Herdr 재시작 대비) |
+| 거부 조건 (fail closed) | 직전 재확인 시 상태가 idle · done 아님, 세션 변경, 대화 기록(`<세션ID>.jsonl`) 없음, 입력창에 초안 존재 또는 판단 불가 |
+| 위치 | `~/.claude/scripts/nap/`(nap-core · nap · nap-watch · wake), `~/.claude/skills/nap/`. 상태 · 로그는 `~/.claude/naps/`(PC별, 동기화 제외) |
+| 회수량 | 첫 실사용 3개 휴면으로 Claude 프로세스 메모리 4,290MB → 3,293MB |
+
+### 커뮤니티 플러그인 비교 후 반영 (2026-11-30)
+
+동일 목적 플러그인 3종(herdr-park · herdr-agent-hibernate · herdr-sleeper)은 모두 macOS · Linux 전용. 설계 비교 후 반영 항목:
+
+| 항목 | 기존 nap | 반영 | 참고 |
+|---|---|---|---|
+| 초안 전송 위험 | `/exit`를 입력창에 입력 → 초안이 있으면 `<초안>/exit`가 프롬프트로 전송(auto mode에서 도구 실행 가능) | 입력창(마지막 ❯ 줄 ~ 다음 구분선) 비어 있을 때만 진행. 실사용 세션 1건에서 초안 `.` 감지 | 타 플러그인은 SIGTERM 사용. Windows에 대응 신호 없음 |
+| 실행 옵션 유실 | `claude --resume <id>`만 실행 | `pane process-info` argv에서 허용 목록 옵션만 재사용(`--model` `--effort` 등). 권한 우회 · 접근 확대 옵션 · 첫 프롬프트 제외, 제외 옵션 이름만 로그 | herdr-sleeper 허용 목록 방식 |
+| 빈 세션 | 대화 기록 없는 세션도 종료 | 기록 파일 없으면 거부 | herdr-park |
+| 오입력 재개 | Enter로 재개 | `y` 입력만 재개 | herdr-sleeper |
+| 자동 휴면 | 없음 | seq 기반 idle 시계, 동일 상태 거부 pane은 상태 변경 전 재시도 안 함 | herdr-agent-hibernate · herdr-sleeper |
+
+미반영: 사이드바 에이전트 표시 유지(`pane report-agent` 점유), 해제 메모리 알림(MCP 서버 포함).
+
+### 검증 (2026-11-30, 테스트 탭)
+
+- 빈 세션 거부, 초안 입력 상태 거부(초안 미전송 · 세션 유지 확인), `--effort low` 세션 휴면 후 `y` 재개 시 argv `--effort low --resume <id>` 확인
+- Enter 단독 입력 시 휴면 유지 확인
+- 감시 스크립트 `-OnlyPane` · `-IdleMinutes 1`로 자동 휴면 확인(시작 후 약 70초)
+- `-Pick` 대화형 선택은 미검증
 
 ### 사용된 Herdr 기능
 
-- `herdr agent list`: pane별 Claude 세션 ID(`agent_session.value`) · 제목 · 상태
-- `herdr agent wait --until idle --until done`: 포커스 없는 pane의 턴 종료는 `idle`이 아닌 `done`으로 표시되므로 둘 다 대기
-- `herdr pane run` · `pane process-info`: `/exit` 전송, Claude 종료 확인(포그라운드 프로세스 `claude.exe` 소멸)
-- `herdr tab rename` · `pane rename --clear`: 💤 표시와 복원
+- `herdr agent list`: pane별 Claude 세션 ID(`agent_session.value`) · 제목 · 상태 · `state_change_seq` · `focused`
+- `herdr agent wait --until idle --until done`: 포커스 없는 pane의 턴 종료는 `idle`이 아닌 `done`
+- `herdr pane read`: 입력창 초안 판정
+- `herdr pane run` · `pane process-info`: `/exit` 전송, Claude 종료 확인, 원래 argv
+- `herdr tab rename` · `pane rename --clear` · `notification show`: 💤 표시 · 복원, 거부 사유 알림
 
 ### 리스크
 
 | 리스크 | 점검 신호 | 대응 |
 |---|---|---|
-| Herdr 0.x API 출력 형식 변경 | `/nap` 후 이름표 미표시, `naps/nap.log` error 행 | 업데이트 후 테스트 탭 1회 재검증 |
-| 첫 메시지가 `/nap`인 세션은 제목이 `/nap ...`으로 생성 | 이름표 제목 부정확 | 단일 pane 탭은 사용자 탭 이름을 우선 사용 |
+| Herdr 0.x API 출력 형식 변경 | 이름표 미표시, `naps/nap.log` error · refuse 행 증가 | 업데이트 후 테스트 탭 1회 재검증 |
+| Claude Code 입력창 모양 변경(❯ · ─) | 모든 세션이 `입력창 unknown`으로 거부 | fail closed라 오작동 대신 휴면 중단. 판정 함수 갱신 |
+| 자동 휴면 오판 | 사용 중 세션이 잠듦 | 📌 탭 제외, `-IdleMinutes` 조정, 작업 스케줄러 비활성화 |
+
+### 제거
+
+```powershell
+Unregister-ScheduledTask -TaskName ClaudeNapWatch -Confirm:$false
+Remove-Item -Recurse "$HOME\.claude\scripts
+ap", "$HOME\.claude\skills
+ap", "$HOME\.claude
+aps"
+```
 
 ## 결정 이력
 
