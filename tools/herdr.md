@@ -8,7 +8,7 @@
 | 라이선스 | Apache-2.0 |
 | 버전 | 0.9.5 (stable, x86_64-pc-windows-msvc) |
 | 도입일 | 2026-11-05 |
-| 최종 확인 | 2026-11-05 |
+| 최종 확인 | 2026-11-30 |
 
 ## 개요
 
@@ -74,6 +74,34 @@ Remove-Item -Recurse -Force "$env:USERPROFILE\.herdr", "$env:LOCALAPPDATA\Progra
 # macOS / Linux
 curl -fsSL https://herdr.dev/install.sh | sh   # 또는 brew install herdr
 ```
+
+## 운용 보조 — nap (회신 대기 세션 휴면)
+
+회신 대기 등으로 당분간 입력이 없는 세션을 종료하고, 같은 pane에 재개용 이름표만 남기는 자체 스크립트.
+
+| 항목 | 내용 |
+|---|---|
+| 배경 | idle 세션도 세션당 약 270MB 점유(2026-11-30 실측: Claude 세션 16개 4.3GB, RAM 15.7GB 중 여유 1GB). 종료 시 대기 사실 망각 우려 |
+| 방식 | 턴 종료(idle · done) 대기 → 세션 ID · 제목 · 탭 이름 기록 → `/exit` 전송 → 같은 pane에 이름표 스크립트 실행 → 탭 이름 앞에 💤 표시 |
+| 재개 | 이름표 pane에서 Enter → 탭 이름 복원 후 `claude --resume <세션 ID>`. `q`는 이름표만 제거 |
+| 호출 | 세션 안에서 `/nap`(스킬, 사용자 호출 전용) 또는 셸에서 `nap.ps1 -Pick`(idle 세션 다중 선택) |
+| 위치 | `~/.claude/scripts/nap/`(nap.ps1 · wake.ps1), `~/.claude/skills/nap/`. 상태 파일은 `~/.claude/naps/`(PC별, 동기화 제외) |
+| 검증 | 테스트 탭에서 스크립트 직접 호출 · `/nap` 호출 각 1회, 재개 후 동일 세션 ID와 이전 대화 확인(2026-11-30). `-Pick`은 미검증 |
+| 회수량 | 세션당 약 250MB(Claude 프로세스 종료, 이름표 셸만 잔존) |
+
+### 사용된 Herdr 기능
+
+- `herdr agent list`: pane별 Claude 세션 ID(`agent_session.value`) · 제목 · 상태
+- `herdr agent wait --until idle --until done`: 포커스 없는 pane의 턴 종료는 `idle`이 아닌 `done`으로 표시되므로 둘 다 대기
+- `herdr pane run` · `pane process-info`: `/exit` 전송, Claude 종료 확인(포그라운드 프로세스 `claude.exe` 소멸)
+- `herdr tab rename` · `pane rename --clear`: 💤 표시와 복원
+
+### 리스크
+
+| 리스크 | 점검 신호 | 대응 |
+|---|---|---|
+| Herdr 0.x API 출력 형식 변경 | `/nap` 후 이름표 미표시, `naps/nap.log` error 행 | 업데이트 후 테스트 탭 1회 재검증 |
+| 첫 메시지가 `/nap`인 세션은 제목이 `/nap ...`으로 생성 | 이름표 제목 부정확 | 단일 pane 탭은 사용자 탭 이름을 우선 사용 |
 
 ## 결정 이력
 
