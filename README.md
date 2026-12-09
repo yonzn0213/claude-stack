@@ -18,6 +18,7 @@ Claude Code 기반 개발 환경에서 운용 중인 플러그인 · 스킬 · C
 | [writing-korean-product-ux](tools/writing-korean-product-ux.md) | Skill (자체 제작) | Trial | — | 한국어 앱·웹 문구, 국내 다크패턴·동의·접근성 기준, 토스 미니앱 |
 | [mattpocock/skills](tools/mattpocock-skills.md) | Skill set | Trial | — | 선택형 엔지니어링 스킬 모음 (git-guardrails 개작판 사용) |
 | [Herdr](tools/herdr.md) | CLI | Trial | 0.9.5 | 다중 에이전트 세션 관리 |
+| [cleanup-on-stop](tools/cleanup-on-stop.md) | Hook (자체 제작) | Trial | — | 응답 종료 시 변경 코드 린트 · 과잉 주석 · 과설계 정리 |
 
 ## 상태 기준
 
